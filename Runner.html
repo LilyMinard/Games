@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Runner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="Resources/CSS/Looks.css" rel="stylesheet">
+</head>
+<body>
+  <button type="button" onclick="location.href='Index.html'">
+    Back to Index
+  </button>
+
+  <h1>Runner</h1>
+
+  <canvas id="canvas" width="640" height="480"></canvas>
+  <button id="runnerRestart">Restart</button>
+
+  <script>
+  var canvas = document.getElementById("canvas");
+  var ctx = canvas.getContext("2d");
+  var restartButton = document.getElementById("runnerRestart");
+//the stuff for the map
+  var width = 640;
+  var height = 480;
+  var floorWidth = 160;
+  var timer = null;
+//the stuff for the player
+  var running = true;
+  var speed = 6;
+  var distance = 0;
+  var scoreSaved = false;
+
+  var player = {x: 160, y: 400, size: 20, jumpSpeed: 0};
+  var jumps = 0;
+  var dashCharges = 3;
+  var dashTime = 0;
+  var nextDashRecharge = 1000;
+//the stuff for the floor and obstacles
+  var floor = [];
+  var obstacles = [];
+
+  function makeFloor() {
+    floor = [];
+    for(var i = 0; i < 6; i++) {
+      floor.push({x: i * floorWidth, y: 400});
+    }
+  }
+
+  function makeObstacle(x) {
+    var obstacle = {
+      x: x,
+      width: 20 + Math.random() * 5,
+      height: 45 + Math.random() * 35
+    };
+
+    if(Math.random() < 0.7) {
+      obstacle.y = 400 - obstacle.height;
+    } else {
+      obstacle.y = 180 + Math.random() * 120;
+    }
+
+    obstacles.push(obstacle);
+  }
+//resets the game to its initial state
+  function resetGame() {
+    running = true;
+    speed = 6;
+    distance = 0;
+    scoreSaved = false;
+
+    player.x = 160;
+    player.y = 400;
+    player.jumpSpeed = 0;
+
+    jumps = 0;
+    dashCharges = 3;
+    dashTime = 0;
+    nextDashRecharge = 1000;
+
+    makeFloor();
+    obstacles = [];
+
+    makeObstacle(100);
+    makeObstacle(650);
+    makeObstacle(800);
+    makeObstacle(950);
+    makeObstacle(100);
+
+    restartButton.style.display = "none";
+  }
+//stuff the player can do
+  function jump() {
+    if(jumps < 2) {
+      player.jumpSpeed = -15;
+      jumps++;
+    }
+  }
+
+  function dash() {
+    if(dashCharges > 0) {
+      dashCharges--;
+      dashTime = 20;
+    }
+  }
+
+  function rechargeDash() {
+    if(distance >= nextDashRecharge && dashCharges < 3) {
+      dashCharges++;
+      nextDashRecharge += 1000;
+    }
+  }
+
+  function hits(obstacle) {
+    if(player.x + player.size < obstacle.x) return false;
+    if(player.x > obstacle.x + obstacle.width) return false;
+    if(player.y + player.size < obstacle.y) return false;
+    if(player.y > obstacle.y + obstacle.height) return false;
+    return true;
+  }
+//scorecode
+  function saveScore() {
+    if(scoreSaved || distance == 0) {
+      scoreSaved = true;
+      return;
+    }
+
+    var name = prompt("Enter your name:");
+    if(name == null) {
+      scoreSaved = true;
+      return;
+    }
+
+    name = name.trim();
+    if(name == "") {
+      alert("Please enter a name.");
+      scoreSaved = true;
+      return;
+    }
+
+    var scores = [];
+
+    try {
+      scores = JSON.parse(localStorage.getItem("runnerScores") || "[]");
+      if(!Array.isArray(scores)) scores = [];
+    } catch(error) {
+      scores = [];
+    }
+
+    var oldScore = null;
+    for(var i = 0; i < scores.length; i++) {
+      if(scores[i].name && scores[i].name.toLowerCase() == name.toLowerCase()) {
+        oldScore = scores[i];
+        break;
+      }
+    }
+
+    if(oldScore && distance <= oldScore.score) {
+      scoreSaved = true;
+      return;
+    }
+
+    var newScores = [];
+    for(var i = 0; i < scores.length; i++) {
+      if(scores[i].name && scores[i].name.toLowerCase() != name.toLowerCase()) {
+        newScores.push(scores[i]);
+      }
+    }
+
+    newScores.push({name: name, score: distance});
+    newScores.sort(function(a, b) { return b.score - a.score; });
+    localStorage.setItem("runnerScores", JSON.stringify(newScores.slice(0, 10)));
+    scoreSaved = true;
+  }
+
+  function gameOver() {
+    if(!running) return;
+
+    running = false;
+    saveScore();
+    restartButton.style.display = "block";
+  }
+
+  function tick() {
+    if(running) {
+      distance += speed;
+      rechargeDash();
+
+      floor.forEach(function(piece) {
+        piece.x -= speed;
+
+        if(piece.x <= -floorWidth) {
+          var biggestX = 0;
+          floor.forEach(function(otherPiece) {
+            if(otherPiece.x > biggestX) biggestX = otherPiece.x;
+          });
+          piece.x = biggestX + floorWidth;
+          piece.y = 400;
+        }
+      });
+
+      obstacles.forEach(function(obstacle) {
+        obstacle.x -= speed;
+
+        if(obstacle.x <= -obstacle.width) {
+          obstacle.x = width + 100 + Math.random() * 200;
+          obstacle.width = 20 + Math.random() * 15;
+          obstacle.height = 25 + Math.random() * 35;
+
+          if(Math.random() < 0.7) {
+            obstacle.y = 400 - obstacle.height;
+          } else {
+            obstacle.y = 180 + Math.random() * 120;
+          }
+        }
+//how you die in a block 
+        if(dashTime == 0 && hits(obstacle)) gameOver();
+      });
+
+      player.jumpSpeed++;
+      player.y += player.jumpSpeed;
+
+      var onFloor = false;
+
+      floor.forEach(function(piece) {
+        var aboveFloor = player.x + player.size > piece.x &&
+                         player.x < piece.x + floorWidth;
+
+        var onTop = player.y + player.size >= piece.y &&
+                    player.y + player.size <= piece.y + 25 &&
+                    player.jumpSpeed >= 0;
+
+        if(aboveFloor && onTop) {
+          player.y = piece.y - player.size;
+          player.jumpSpeed = 0;
+          onFloor = true;
+          jumps = 0;
+        }
+      });
+
+      if(!onFloor && player.y > height) gameOver();
+
+      if(dashTime > 0) {
+        dashTime--;
+        speed = 12;
+      } else {
+        speed = 6;
+      }
+    }
+//the art of the game, the drawing of the player and the obstacles and the floor and the score
+    drawGame();
+    timer = setTimeout(tick, 1000 / 60);
+  }
+
+  function drawGame() {
+    ctx.fillStyle = "cyan";
+    ctx.fillRect(0, 0, width, height);
+
+    floor.forEach(function(piece) {
+      ctx.fillStyle = "indigo";
+      ctx.fillRect(piece.x, piece.y, floorWidth, height - piece.y);
+    });
+
+    obstacles.forEach(function(obstacle) {
+      ctx.fillStyle = "red";
+      ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    });
+
+    ctx.fillStyle = "mediumvioletred";
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    ctx.fillStyle = "black";
+    ctx.font = "20px Arial";
+    ctx.fillText("Distance: " + distance, 10, 30);
+    ctx.fillText("Dash: " + dashCharges, 10, 55);
+  }
+
+  document.addEventListener("keydown", function(event) {
+    if(event.repeat) return;
+
+    if(event.key == " " || event.key == "w" || event.key == "W") jump();
+    if(event.key == "d" || event.key == "D" || event.key == "Shift") dash();
+    if(event.key == "s" || event.key == "S") {
+      if(player.jumpSpeed != 0) player.jumpSpeed = 10;
+    }
+  });
+
+  restartButton.addEventListener("click", resetGame);
+
+  resetGame();
+  tick();
+  </script>
+</body>
+</html>

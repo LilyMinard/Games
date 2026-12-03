@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Snake</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="Resources/CSS/Looks.css" rel="stylesheet">
+</head>
+<body>
+  <button type="button" onclick="window.location.href='Index.html'">
+    Back to Index
+  </button>
+
+  <h1>Snake</h1>
+
+  <canvas id="canvas" width="720" height="360"></canvas>
+  <button id="restartButton">Restart</button>
+
+  <script>
+    var canvas = document.getElementById("canvas");
+    var ctx = canvas.getContext("2d");
+    var restartButton = document.getElementById("restartButton");
+
+    var box = 30;
+    var timer;
+    var score = 0;
+    var playing = false;
+    var turns = 0;
+    var dashLeft = 0;
+    var turnUsed = false;
+
+    var maps = [
+      [
+        "########################",
+        "#                      #",
+        "#                      #",
+        "#                      #",
+        "#                      #",
+        "#######    #############",
+        "#     #    #           #",
+        "#     #    #           #",
+        "#                      #",
+        "#                      #",
+        "#                      #",
+        "########################"
+      ],
+      [
+        "########################",
+        "#                      #",
+        "#   ###           ###  #",
+        "#   #                  #",
+        "#   #   ###      ####  #",
+        "#       #           #  #",
+        "#       #           #  #",
+        "#   ### #           #  #",
+        "#       #           #  #",
+        "#       ###       ###  #",
+        "#                      #",
+        "#########################"
+      ],
+      [
+        "########################",
+        "#                      #",
+        "#  ##     ##    ##     #",
+        "#  ##     ##    #      #",
+        "#               #      #",
+        "#                      #",
+        "#    #     #      #    #",
+        "#    #######           #",
+        "#                      #",
+        "#  ##     ##           #",
+        "#  ##     ##           #",
+        "#########################"
+      ],
+      [
+        "########################",
+        "#                      #",
+        "#                      #",
+        "#                      #",
+        "#                      #",
+        "#      #       #       #",
+        "#      #       #       #",
+        "#      #       #       #",
+        "#                      #",
+        "#                      #",
+        "#                      #",
+        "#########################"
+      ],
+      [
+        "########################",
+        "#                 #    #",
+        "# #       #            #",
+        "#   #          #       #",
+        "#      #            #  #",
+        "#          #      #    #",
+        "#  #           #       #",
+        "#      #  #            #",
+        "#              #       #",
+        "#  #         #         #",
+        "#      #       #       #",
+        "#########################"
+      ]
+    ];
+
+    var board = maps[0];
+    var fruit = [];
+    var snake = {
+      parts: [{x: 4, y: 1}, {x: 3, y: 1}, {x: 2, y: 1}],
+      facing: "E"
+    };
+
+    function randomMap() {
+      var n = Math.floor(Math.random() * maps.length);
+      board = maps[n];
+    }
+
+    
+    function firstOpenSpot() {
+      for (var y = 1; y < board.length - 1; y++) {
+        for (var x = 1; x < board[y].length - 1; x++) {
+          if (board[y][x] == " ") {
+            return {x: x, y: y};
+          }
+        }
+      }
+      return {x: 1, y: 1};
+    }
+
+    function resetGame() {
+      clearTimeout(timer);
+      randomMap();
+
+      var start = firstOpenSpot();
+      snake.parts = [
+        start,
+        {x: Math.max(1, start.x - 1), y: start.y},
+        {x: Math.max(1, start.x - 2), y: start.y}
+      ];
+      snake.facing = "E";
+
+      score = 0;
+      turns = 0;
+      turnUsed = false;
+
+      fruit = [firstOpenSpot()];
+      playing = true;
+
+      restartButton.style.display = "none";
+      draw();
+      timer = setTimeout(tick, 200);
+    }
+
+    function isWall(place) {
+      if (!board[place.y]) return true;
+      return board[place.y][place.x] == "#";
+    }
+
+    function isSnake(place) {
+      var lastIndex = snake.parts.length - 1;
+
+      for (var i = 0; i < lastIndex; i++) {
+        if (place.x == snake.parts[i].x && place.y == snake.parts[i].y) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isOpen(place) {
+      if (!board[place.y]) return false;
+      return board[place.y][place.x] == " ";
+    }
+
+    function eat(place) {
+      for (var i = 0; i < fruit.length; i++) {
+        if (place.x == fruit[i].x && place.y == fruit[i].y) {
+          fruit.splice(i, 1);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function addFruit() {
+      var y = Math.floor(Math.random() * board.length);
+      var x = Math.floor(Math.random() * board[y].length);
+      var place = {x: x, y: y};
+
+      var alreadyHere = fruit.some(function(apple) {
+        return apple.x == place.x && apple.y == place.y;
+      });
+
+      if (isOpen(place) && !alreadyHere && !isSnake(place)) {
+        fruit.push(place);
+      }
+    }
+
+    function nextPlace() {
+      var head = snake.parts[0];
+      var place = {x: head.x, y: head.y};
+
+      if (snake.facing == "N") place.y--;
+      if (snake.facing == "S") place.y++;
+      if (snake.facing == "W") place.x--;
+      if (snake.facing == "E") place.x++;
+
+      return place;
+    }
+
+    function saveScore() {
+      if (score == 0) return;
+
+      var name = prompt("Enter your name:");
+
+      if (name == null) return;
+      name = name.trim();
+
+      if (name == "") {
+        alert("Please enter a name.");
+        return;
+      }
+
+      var scores = [];
+
+      try {
+        scores = JSON.parse(localStorage.getItem("snakeScores") || "[]");
+        if (!Array.isArray(scores)) scores = [];
+      } catch (error) {
+        scores = [];
+      }
+
+      var old = scores.find(function(entry) {
+        return entry.name && entry.name.toLowerCase() == name.toLowerCase();
+      });
+
+      if (old && score <= old.score) return;
+
+      scores = scores.filter(function(entry) {
+        return entry.name && entry.name.toLowerCase() != name.toLowerCase();
+      });
+
+      scores.push({name: name, score: score});
+      scores.sort(function(a, b) { return b.score - a.score; });
+      scores = scores.slice(0, 10);
+
+      localStorage.setItem("snakeScores", JSON.stringify(scores));
+    }
+
+  
+
+      
+    
+
+    function tick() {
+      clearTimeout(timer);
+      if (!playing) return;
+
+      turns++;
+      turnUsed = false;
+
+      if (turns % 10 == 0) addFruit();
+
+      var place = nextPlace();
+
+      if (isWall(place) || isSnake(place)) {
+        playing = false;
+        saveScore();
+        draw();
+        restartButton.style.display = "block";
+        return;
+      }
+
+      if (isOpen(place)) {
+        snake.parts.unshift(place);
+        snake.parts.pop();
+      }
+
+      if (eat(place)) {
+        snake.parts.unshift(place);
+        score++;
+      }
+
+      if (dashLeft > 0) dashLeft--;
+
+      draw();
+
+      if (dashLeft > 0) {
+        timer = setTimeout(tick, 70);
+      } else {
+        timer = setTimeout(tick, 200);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      board.forEach(function(line, y) {
+        line.split("").forEach(function(character, x) {
+          if (character == "#") {
+            ctx.fillStyle = "black";
+            ctx.fillRect(x * box, y * box, box, box);
+          }
+        });
+      });
+
+      fruit.forEach(function(apple) {
+        var x = apple.x * box;
+        var y = apple.y * box;
+
+        ctx.fillStyle = "red";
+        ctx.beginPath();
+        ctx.arc(x + 15, y + 17, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "green";
+        ctx.fillRect(x + 14, y + 5, 4, 8);
+      });
+
+      snake.parts.forEach(function(part) {
+        ctx.fillStyle = "green";
+        ctx.fillRect(part.x * box, part.y * box, box, box);
+      });
+    }
+
+    document.addEventListener("keydown", function(event) {
+      if (!playing) return;
+
+      var key = event.key.toLowerCase();
+
+      if (key == "w" && snake.facing != "s" && !turnUsed) { snake.facing = "N"; turnUsed = true; }
+      if (key == "s" && snake.facing != "n" && !turnUsed) { snake.facing = "S"; turnUsed = true; }
+      if (key == "a" && snake.facing != "e" && !turnUsed) { snake.facing = "W"; turnUsed = true; }
+      if (key == "d" && snake.facing != "w" && !turnUsed) { snake.facing = "E"; turnUsed = true; }
+    });
+
+    restartButton.addEventListener("click", resetGame);
+
+    resetGame();
+  </script>
+</body>
+</html>

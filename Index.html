@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Gamey</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="Resources/CSS/Looks.css" rel="stylesheet">
+</head>
+<body>
+  <h1>Gamey</h1>
+
+  <div class="gameButtons">
+    <button onclick="location.href='Snake.html'">Snake</button>
+    <button onclick="location.href='Runner.html'">Runner</button>
+  </div>
+
+  <section class="snakeScores">
+    <h2>Snake High Scores</h2>
+    <table>
+      <thead><tr><th>Person</th><th>Score</th></tr></thead>
+      <tbody id="snakeScoreTable"></tbody>
+    </table>
+  </section>
+
+  <section class="runnerScores">
+    <h2>Runner High Scores</h2>
+    <table>
+      <thead><tr><th>Person</th><th>Distance</th></tr></thead>
+      <tbody id="runnerScoreTable"></tbody>
+    </table>
+  </section>
+
+  <script>
+    function showScores(key, tableId) {
+      var scores = [];
+
+      try {
+        scores = JSON.parse(localStorage.getItem(key) || "[]");
+        if (!Array.isArray(scores)) scores = [];
+      } catch (error) {
+        scores = [];
+      }
+
+      var table = document.getElementById(tableId);
+      table.innerHTML = "";
+
+      scores.sort(function(a, b) {
+        return b.score - a.score;
+      });
+
+      scores.slice(0, 10).forEach(function(entry) {
+        if (!entry.name) return;
+
+        var row = document.createElement("tr");
+
+        var person = document.createElement("td");
+        person.textContent = entry.name;
+
+        var score = document.createElement("td");
+        score.textContent = entry.score;
+
+        row.appendChild(person);
+        row.appendChild(score);
+        table.appendChild(row);
+      });
+    }
+
+    showScores("snakeScores", "snakeScoreTable");
+    showScores("runnerScores", "runnerScoreTable");
+  </script>
+</body>
+</html>

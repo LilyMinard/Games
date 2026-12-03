@@ -1,0 +1,105 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 20px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: auto auto 1fr;
+  gap: 15px;
+  justify-items: center;
+  background: #1f1f1f;
+  color: #c7f5a8;
+  font-family: Arial, sans-serif;
+}
+
+h1 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  color: pink;
+}
+
+.gameButtons {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+button {
+  padding: 8px 12px;
+  background: #c7f5a8;
+  border: 2px solid #a8c7f5;
+  cursor: pointer;
+}
+
+canvas {
+  grid-column: 2;
+  grid-row: 3;
+  border: 2px solid #c7f5a8;
+  background: white;
+}
+
+#restartButton,
+#runnerRestart {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: end;
+  margin-bottom: 10px;
+}
+
+.snakeScores {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.runnerScores {
+  grid-column: 3;
+  grid-row: 3;
+}
+
+h2 {
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+table {
+  max-height: 300px;
+  overflow-y: auto;
+  display: block;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+th,
+td {
+  min-width: 100px;
+  padding: 8px;
+  border: 1px solid #c7f5a8;
+}
+
+@media (max-width: 600px) {
+  body {
+    grid-template-columns: 1fr;
+  }
+
+  h1,
+  .gameButtons,
+  canvas,
+  #restartButton,
+  #runnerRestart {
+    grid-column: 1;
+  }
+
+  .snakeScores,
+  .runnerScores {
+    grid-column: 1;
+  }
+
+  .snakeScores {
+    grid-row: 4;
+  }
+
+  .runnerScores {
+    grid-row: 5;
+  }
+}
