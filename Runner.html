@@ -32,7 +32,7 @@
 
   var player = {x: 160, y: 400, size: 20, jumpSpeed: 0};
   var jumps = 0;
-  var dashCharges = 3;
+  var dashCharges = 24;
   var dashTime = 0;
   var nextDashRecharge = 1000;
 //the stuff for the floor and obstacles
@@ -73,7 +73,7 @@
     player.jumpSpeed = 0;
 
     jumps = 0;
-    dashCharges = 3;
+    dashCharges = 5;
     dashTime = 0;
     nextDashRecharge = 1000;
 
@@ -104,7 +104,7 @@
   }
 
   function rechargeDash() {
-    if(distance >= nextDashRecharge && dashCharges < 3) {
+    if(distance >= nextDashRecharge && dashCharges < 49) {
       dashCharges++;
       nextDashRecharge += 1000;
     }
