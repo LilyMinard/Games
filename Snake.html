@@ -301,10 +301,13 @@
           var headY = part.y * box;
 
           ctx.fillStyle = "white";
-          ctx.fillRect(headX + 8, headY + 8, 14, 14);
+          ctx.fillRect(headX + 8, headY + 4, 14, 14);
 
           ctx.fillStyle = "black";
-          ctx.fillRect(headX + 12, headY + 12, 6, 6);
+          ctx.fillRect(headX + 12, headY + 8, 6, 6);
+          
+          ctx.fillStyle = "black";
+          ctx.fillRect(headX + 12, headY + 27, 16, -5);
         }
       });
     }
@@ -314,10 +317,10 @@
 
       var key = event.key.toLowerCase();
 
-      if (key == "w" && snake.facing != "s" && !turnUsed) { snake.facing = "N"; turnUsed = true; }
-      if (key == "s" && snake.facing != "n" && !turnUsed) { snake.facing = "S"; turnUsed = true; }
-      if (key == "a" && snake.facing != "e" && !turnUsed) { snake.facing = "W"; turnUsed = true; }
-      if (key == "d" && snake.facing != "w" && !turnUsed) { snake.facing = "E"; turnUsed = true; }
+      if (key == "w" && snake.facing != "s" && !turnUsed) { snake.facing = "N"; turnUsed = false; }
+      if (key == "s" && snake.facing != "n" && !turnUsed) { snake.facing = "S"; turnUsed = false; }
+      if (key == "a" && snake.facing != "e" && !turnUsed) { snake.facing = "W"; turnUsed = false; }
+      if (key == "d" && snake.facing != "w" && !turnUsed) { snake.facing = "E"; turnUsed = false; }
     });
 
     restartButton.addEventListener("click", resetGame);
