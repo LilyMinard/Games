@@ -124,18 +124,18 @@
       return;
     }
 
+    var scoreData = {
+      game: "runner",
+      score: distance
+    };
+
     try {
-      localStorage.setItem("pendingScore", JSON.stringify({
-        game: "runner",
-        score: distance
-      }));
+      localStorage.setItem("pendingScore", JSON.stringify(scoreData));
+      scoreSaved = true;
+      window.location.href = "index.html";
     } catch(error) {
       scoreSaved = true;
-      return;
     }
-
-    scoreSaved = true;
-    window.location.href = "index.html";
   }
 
   function gameOver() {

@@ -209,16 +209,17 @@
     function saveScore() {
       if (score == 0) return;
 
-      try {
-        localStorage.setItem("pendingScore", JSON.stringify({
-          game: "snake",
-          score: score
-        }));
-      } catch (error) {
-        return;
-      }
+      var scoreData = {
+        game: "snake",
+        score: score
+      };
 
-      window.location.href = "index.html";
+      try {
+        localStorage.setItem("pendingScore", JSON.stringify(scoreData));
+        window.location.href = "index.html";
+      } catch (error) {
+        // The game can continue even if the score cannot be saved.
+      }
     }
 
   

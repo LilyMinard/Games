@@ -43,22 +43,22 @@
     var submitScore = document.getElementById("submitScore");
 
     function getScores(key) {
-      var scores = [];
+      var text = localStorage.getItem(key);
 
-      try {
-        var savedScores = localStorage.getItem(key);
-        if (savedScores) {
-          scores = JSON.parse(savedScores);
-        }
-
-        if (!Array.isArray(scores)) {
-          scores = [];
-        }
-      } catch (error) {
-        scores = [];
+      if (text == null) {
+        return [];
       }
 
-      return scores;
+      try {
+        var scores = JSON.parse(text);
+        if (Array.isArray(scores)) {
+          return scores;
+        }
+      } catch (error) {
+        // Bad saved data will be ignored.
+      }
+
+      return [];
     }
 
     function showScores(key, tableId) {
@@ -72,15 +72,15 @@
       table.innerHTML = "";
 
       for (var i = 0; i < scores.length && i < 10; i++) {
-        var entry = scores[i];
+        var score = scores[i];
 
-        if (entry.name) {
+        if (score.name) {
           var row = document.createElement("tr");
           var nameCell = document.createElement("td");
           var scoreCell = document.createElement("td");
 
-          nameCell.textContent = entry.name;
-          scoreCell.textContent = entry.score;
+          nameCell.textContent = score.name;
+          scoreCell.textContent = score.score;
 
           row.appendChild(nameCell);
           row.appendChild(scoreCell);
@@ -90,23 +90,23 @@
     }
 
     var pendingScore = null;
+    var pendingText = localStorage.getItem("pendingScore");
 
-    try {
-      var savedPendingScore = localStorage.getItem("pendingScore");
-      if (savedPendingScore) {
-        pendingScore = JSON.parse(savedPendingScore);
+    if (pendingText != null) {
+      try {
+        pendingScore = JSON.parse(pendingText);
+      } catch (error) {
+        pendingScore = null;
       }
-    } catch (error) {
-      pendingScore = null;
     }
 
     if (pendingScore && pendingScore.game && typeof pendingScore.score == "number") {
-      var scoreLabel = "distance";
+      var label = "distance";
       if (pendingScore.game == "snake") {
-        scoreLabel = "score";
+        label = "score";
       }
 
-      pendingScoreMessage.textContent = "Your " + scoreLabel + " is " + pendingScore.score + ".";
+      pendingScoreMessage.textContent = "Your " + label + " is " + pendingScore.score + ".";
     } else {
       pendingScoreMessage.textContent = "Play a game to submit a score.";
       playerName.disabled = true;
@@ -122,7 +122,7 @@
         return;
       }
 
-      if (!pendingScore) {
+      if (pendingScore == null) {
         return;
       }
 
@@ -157,7 +157,7 @@
         }
       }
 
-      newScores.push({ name: name, score: pendingScore.score });
+      newScores.push({name: name, score: pendingScore.score});
       newScores.sort(function(a, b) {
         return b.score - a.score;
       });
