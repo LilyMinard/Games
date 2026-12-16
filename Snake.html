@@ -292,9 +292,20 @@
         ctx.fillRect(x + 14, y + 5, 4, 8);
       });
 
-      snake.parts.forEach(function(part) {
+      snake.parts.forEach(function(part, i) {
         ctx.fillStyle = "green";
         ctx.fillRect(part.x * box, part.y * box, box, box);
+
+        if (i == 0) {
+          var headX = part.x * box;
+          var headY = part.y * box;
+
+          ctx.fillStyle = "white";
+          ctx.fillRect(headX + 8, headY + 8, 14, 14);
+
+          ctx.fillStyle = "black";
+          ctx.fillRect(headX + 12, headY + 12, 6, 6);
+        }
       });
     }
 

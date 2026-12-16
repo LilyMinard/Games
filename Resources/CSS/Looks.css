@@ -17,7 +17,7 @@ h1 {
   grid-column: 2;
   grid-row: 1;
   margin: 0;
-  color: pink;
+  color: rgb(255, 192, 203);
 }
 
 .gameButtons {
@@ -36,7 +36,7 @@ canvas {
   grid-column: 2;
   grid-row: 3;
   border: 2px solid #c7f5a8;
-  background: white;
+  background: #ffffff;
 }
 
 #restartButton,
