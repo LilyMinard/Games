@@ -124,52 +124,18 @@
       return;
     }
 
-    var name = prompt("Enter your name:");
-    if(name == null) {
-      scoreSaved = true;
-      return;
-    }
-
-    name = name.trim();
-    if(name == "") {
-      alert("Please enter a name.");
-      scoreSaved = true;
-      return;
-    }
-
-    var scores = [];
-
     try {
-      scores = JSON.parse(localStorage.getItem("runnerScores") || "[]");
-      if(!Array.isArray(scores)) scores = [];
+      localStorage.setItem("pendingScore", JSON.stringify({
+        game: "runner",
+        score: distance
+      }));
     } catch(error) {
-      scores = [];
-    }
-
-    var oldScore = null;
-    for(var i = 0; i < scores.length; i++) {
-      if(scores[i].name && scores[i].name.toLowerCase() == name.toLowerCase()) {
-        oldScore = scores[i];
-        break;
-      }
-    }
-
-    if(oldScore && distance <= oldScore.score) {
       scoreSaved = true;
       return;
     }
 
-    var newScores = [];
-    for(var i = 0; i < scores.length; i++) {
-      if(scores[i].name && scores[i].name.toLowerCase() != name.toLowerCase()) {
-        newScores.push(scores[i]);
-      }
-    }
-
-    newScores.push({name: name, score: distance});
-    newScores.sort(function(a, b) { return b.score - a.score; });
-    localStorage.setItem("runnerScores", JSON.stringify(newScores.slice(0, 10)));
     scoreSaved = true;
+    window.location.href = "index.html";
   }
 
   function gameOver() {

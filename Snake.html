@@ -209,40 +209,16 @@
     function saveScore() {
       if (score == 0) return;
 
-      var name = prompt("Enter your name:");
-
-      if (name == null) return;
-      name = name.trim();
-
-      if (name == "") {
-        alert("Please enter a name.");
+      try {
+        localStorage.setItem("pendingScore", JSON.stringify({
+          game: "snake",
+          score: score
+        }));
+      } catch (error) {
         return;
       }
 
-      var scores = [];
-
-      try {
-        scores = JSON.parse(localStorage.getItem("snakeScores") || "[]");
-        if (!Array.isArray(scores)) scores = [];
-      } catch (error) {
-        scores = [];
-      }
-
-      var old = scores.find(function(entry) {
-        return entry.name && entry.name.toLowerCase() == name.toLowerCase();
-      });
-
-      if (old && score <= old.score) return;
-
-      scores = scores.filter(function(entry) {
-        return entry.name && entry.name.toLowerCase() != name.toLowerCase();
-      });
-
-      scores.push({name: name, score: score});
-      scores.sort(function(a, b) { return b.score - a.score; });
-      scores = scores.slice(0, 10);
-
-      localStorage.setItem("snakeScores", JSON.stringify(scores));
+      window.location.href = "index.html";
     }
 
   
