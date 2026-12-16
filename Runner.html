@@ -25,7 +25,7 @@
     constructor() {
       this.reset();
       this.jumps = 0;
-      this.dashCharges = 24;
+      this.dashCharges = 5;
       this.dashTime = 0;
       this.nextDashRecharge = 1000;
     }
@@ -52,7 +52,7 @@
     }
 
     recharge(distance) {
-      if(distance >= this.nextDashRecharge && this.dashCharges < 49) {
+      if(distance >= this.nextDashRecharge && this.dashCharges < 5) {
         this.dashCharges++;
         this.nextDashRecharge += 1000;
       }
@@ -75,20 +75,22 @@
     }
 
     makeObstacle(x) {
-      var obstacle = {
-        x: x,
-        width: 22 + Math.random() * 8,
-        height: 45 + Math.random() * 25
-      };
+      var obstacle = {x: x};
+      this.randomizeObstacle(obstacle);
+      this.obstacles.push(obstacle);
+    }
 
+    randomizeObstacle(obstacle) {
+      obstacle.width = 18 + Math.random() * 16;
+
+      // Most obstacles stay on the ground; the rest fly close to it.
       if(Math.random() < 0.7) {
+        obstacle.height = 35 + Math.random() * 50;
         obstacle.y = 400 - obstacle.height;
       } else {
-        obstacle.height = 65 + Math.random() * 25;
-        obstacle.y = 95 + Math.random() * 70;
+        obstacle.height = 25 + Math.random() * 35;
+        obstacle.y = 330 + Math.random() * 20;
       }
-
-      this.obstacles.push(obstacle);
     }
   }
 
@@ -241,9 +243,11 @@
       if(obstacleWaitFrames > 0) {
         obstacleWaitFrames--;
         if(obstacleWaitFrames == 0) {
-          gameMap.makeObstacle(width + 80);
-          gameMap.makeObstacle(width + 350);
-          gameMap.makeObstacle(width + 620);
+          var firstObstacleX = width + 60;
+          for(var i = 0; i < 4; i++) {
+            gameMap.makeObstacle(firstObstacleX);
+            firstObstacleX += 170 + Math.random() * 150;
+          }
         }
       }
 
@@ -256,16 +260,8 @@
             if(otherObstacle.x > biggestX) biggestX = otherObstacle.x;
           });
 
-          obstacle.x = biggestX + 220 + Math.random() * 100;
-          obstacle.width = 22 + Math.random() * 8;
-          obstacle.height = 45 + Math.random() * 25;
-
-          if(Math.random() < 0.7) {
-            obstacle.y = 300 - obstacle.height;
-          } else {
-            obstacle.height = 60 + Math.random() * 25;
-            obstacle.y = 95 + Math.random() * 70;
-          }
+          obstacle.x = biggestX + 260 + Math.random() * 180;
+          gameMap.randomizeObstacle(obstacle);
         }
 
         if(gamePlayer.dashTime == 0 && gameDeath.hits(gamePlayer, obstacle)) gameOver();
