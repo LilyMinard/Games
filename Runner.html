@@ -140,23 +140,44 @@
       this.ctx = context;
       this.width = gameWidth;
       this.height = gameHeight;
+      this.clouds = [];
+
+      for(var i = 0; i < 6; i++) {
+        this.clouds.push(this.makeCloud(Math.random() * this.width));
+      }
+    }
+
+    makeCloud(startX) {
+      return {
+        x: startX,
+        y: 45 + Math.random() * 170,
+        width: 55 + Math.random() * 55,
+        height: 15 + Math.random() * 15
+      };
     }
 
     draw(gameMap, gamePlayer, distance) {
-      this.ctx.fillStyle = "cyan";
+      this.ctx.fillStyle = "lightblue";
       this.ctx.fillRect(0, 0, this.width, this.height);
 
+      this.clouds.forEach(function(cloud) {
+        this.ctx.fillStyle = "white";
+        this.ctx.fillRect(cloud.x, cloud.y, cloud.width, cloud.height);
+        this.ctx.fillRect(cloud.x + cloud.width * 0.25, cloud.y - cloud.height * 0.8,
+                         cloud.width * 0.5, cloud.height);
+      }.bind(this));
+
       gameMap.floor.forEach(function(piece) {
-        this.ctx.fillStyle = "indigo";
+        this.ctx.fillStyle = "brown";
         this.ctx.fillRect(piece.x, piece.y, gameMap.floorWidth, this.height - piece.y);
       }.bind(this));
 
       gameMap.obstacles.forEach(function(obstacle) {
-        this.ctx.fillStyle = "red";
+        this.ctx.fillStyle = "green";
         this.ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
       }.bind(this));
 
-      this.ctx.fillStyle = "mediumvioletred";
+      this.ctx.fillStyle = "orange";
       this.ctx.fillRect(gamePlayer.x, gamePlayer.y, gamePlayer.size, gamePlayer.size);
 
       this.ctx.fillStyle = "white";
