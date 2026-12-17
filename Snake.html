@@ -14,11 +14,13 @@
 
   <canvas id="canvas" width="720" height="360"></canvas>
   <button id="restartButton">Restart</button>
+  <p id="dashCount">Dashes: 3</p>
 
   <script>
     var canvas = document.getElementById("canvas");
     var ctx = canvas.getContext("2d");
     var restartButton = document.getElementById("restartButton");
+    var dashCountDisplay = document.getElementById("dashCount");
 
     var box = 30;
     var timer;
@@ -26,7 +28,11 @@
     var playing = false;
     var turns = 0;
     var dashLeft = 0;
+    var dashCharges = 3;
+    var maxDashCharges = 3;
+    var growthPending = 0;
     var turnUsed = false;
+    var normalFruitProgress = 0;
 
     var maps = [
       [
@@ -60,11 +66,11 @@
       [
         "########################",
         "#                      #",
-        "#  ##     ##    ##     #",
-        "#  ##     ##    #      #",
-        "#               #      #",
+        "#  ##     ##           #",
+        "#  ##     ##           #",
         "#                      #",
-        "#    #     #      #    #",
+        "#                      #",
+        "#                      #",
         "#    #######           #",
         "#                      #",
         "#  ##     ##           #",
@@ -88,15 +94,15 @@
       [
         "########################",
         "#                 #    #",
-        "# #       #            #",
-        "#   #          #       #",
-        "#      #            #  #",
-        "#          #      #    #",
-        "#  #           #       #",
-        "#      #  #            #",
-        "#              #       #",
-        "#  #         #         #",
-        "#      #       #       #",
+        "# #                    #",
+        "#                      #",
+        "#                  #   #",
+        "#          #           #",
+        "#  #                   #",
+        "#                      #",
+        "#                      #",
+        "#  #                   #",
+        "#      #               #",
         "#########################"
       ],
          [
@@ -154,8 +160,14 @@
       score = 0;
       turns = 0;
       turnUsed = false;
+      dashLeft = 0;
+      dashCharges = maxDashCharges;
+      normalFruitProgress = 0;
+      growthPending = 0;
+      document.getElementById("dashCount").textContent = "Dashes: " + dashCharges;
 
       fruit = [firstOpenSpot()];
+      fruit[0].type = "red";
       playing = true;
 
       restartButton.style.display = "none";
@@ -184,20 +196,30 @@
       return board[place.y][place.x] == " ";
     }
 
+    function isGoldApple(place) {
+      return fruit.some(function(apple) {
+        return apple.type == "gold" && apple.x == place.x && apple.y == place.y;
+      });
+    }
+
     function eat(place) {
       for (var i = 0; i < fruit.length; i++) {
         if (place.x == fruit[i].x && place.y == fruit[i].y) {
+          var isGold = fruit[i].type == "gold";
           fruit.splice(i, 1);
-          return true;
+          return {
+            points: isGold ? 5 : 1,
+            growth: isGold ? 2 : 1
+          };
         }
       }
-      return false;
+      return {points: 0, growth: 0};
     }
 
     function addFruit() {
       var y = Math.floor(Math.random() * board.length);
       var x = Math.floor(Math.random() * board[y].length);
-      var place = {x: x, y: y};
+      var place = {x: x, y: y, type: Math.random() < 0.30 ? "gold" : "red"};
 
       var alreadyHere = fruit.some(function(apple) {
         return apple.x == place.x && apple.y == place.y;
@@ -251,24 +273,53 @@
       if (turns % 10 == 0) addFruit();
 
       var place = nextPlace();
+      var goldInWay = isGoldApple(place);
 
-      if (isWall(place) || isSnake(place)) {
+      if (isWall(place) || isSnake(place) || (goldInWay && dashLeft == 0)) {
         playing = false;
-        saveScore();
         draw();
+
+        ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "white";
+        ctx.font = "bold 48px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
+
+        saveScore();
         restartButton.style.display = "block";
         return;
       }
 
       if (isOpen(place)) {
         snake.parts.unshift(place);
-        snake.parts.pop();
+
+        if (growthPending > 0) {
+          growthPending--;
+        } else {
+          snake.parts.pop();
+        }
       }
 
-      if (eat(place)) {
-        snake.parts.unshift(place);
-        score++;
+      var fruitEaten = eat(place);
+      if (fruitEaten.points > 0) {
+        growthPending += fruitEaten.growth;
+        score += fruitEaten.points;
+
+        if (fruitEaten.points == 1) {
+          normalFruitProgress++;
+          if (normalFruitProgress >= 3) {
+            normalFruitProgress = 0;
+            if (dashCharges < maxDashCharges) {
+              dashCharges++;
+            }
+          }
+        }
       }
+
+      document.getElementById("dashCount").textContent = "Dashes: " + dashCharges;
 
       if (dashLeft > 0) dashLeft--;
 
@@ -297,7 +348,7 @@
         var x = apple.x * box;
         var y = apple.y * box;
 
-        ctx.fillStyle = "red";
+        ctx.fillStyle = apple.type == "gold" ? "gold" : "red";
         ctx.beginPath();
         ctx.arc(x + 15, y + 17, 10, 0, Math.PI * 2);
         ctx.fill();
@@ -314,16 +365,29 @@
           var headX = part.x * box;
           var headY = part.y * box;
 
+          ctx.save();
+          ctx.translate(headX + box / 2, headY + box / 2);
+
+          var angle = 0;
+          if (snake.facing == "S") angle = Math.PI / 2;
+          if (snake.facing == "W") angle = Math.PI;
+          if (snake.facing == "N") angle = -Math.PI / 2;
+          ctx.rotate(angle);
+
+          ctx.translate(-box / 2, -box / 2);
+
           ctx.fillStyle = "white";
-          ctx.fillRect(headX + 8, headY + 4, 14, 14);
+          ctx.fillRect(8, 4, 14, 14);
 
           ctx.fillStyle = "black";
-          ctx.fillRect(headX + 12, headY + 8, 6, 6);
-          
-          ctx.fillStyle = "black";
-          ctx.fillRect(headX + 12, headY + 27, 16, -5);
+          ctx.fillRect(12, 8, 6, 6);
+          ctx.fillRect(12, 27, 16, -5);
+        
+          ctx.restore();
         }
       });
+
+      dashCountDisplay.innerText = "Dashes: " + dashCharges;
     }
 
     document.addEventListener("keydown", function(event) {
@@ -331,10 +395,22 @@
 
       var key = event.key.toLowerCase();
 
-      if (key == "w" && snake.facing != "s" && !turnUsed) { snake.facing = "N"; turnUsed = false; }
-      if (key == "s" && snake.facing != "n" && !turnUsed) { snake.facing = "S"; turnUsed = false; }
-      if (key == "a" && snake.facing != "e" && !turnUsed) { snake.facing = "W"; turnUsed = false; }
-      if (key == "d" && snake.facing != "w" && !turnUsed) { snake.facing = "E"; turnUsed = false; }
+      if (event.code == "ShiftLeft" || event.code == "ShiftRight" || key == "shift") {
+        event.preventDefault();
+        if (dashLeft == 0 && dashCharges > 0) {
+          dashCharges--;
+          dashLeft = 5;
+          document.getElementById("dashCount").textContent = "Dashes: " + dashCharges;
+          clearTimeout(timer);
+          timer = setTimeout(tick, 70);
+        }
+        return;
+      }
+
+      if (key == "w" && snake.facing != "s" && !turnUsed) { snake.facing = "N"; turnUsed = true; }
+      if (key == "s" && snake.facing != "n" && !turnUsed) { snake.facing = "S"; turnUsed = true; }
+      if (key == "a" && snake.facing != "e" && !turnUsed) { snake.facing = "W"; turnUsed = true; }
+      if (key == "d" && snake.facing != "w" && !turnUsed) { snake.facing = "E"; turnUsed = true; }
     });
 
     restartButton.addEventListener("click", resetGame);
