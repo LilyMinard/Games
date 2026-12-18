@@ -38,9 +38,33 @@
   </section>
 
   <script>
-    var pendingScoreMessage = document.getElementById("pendingScoreMessage");
-    var playerName = document.getElementById("playerName");
-    var submitScore = document.getElementById("submitScore");
+    // Simple classes
+    class score {
+      constructor(game, value) {
+        this.game = game;
+        this.score = value;
+      }
+    }
+
+    class oldScore {
+      constructor(value) {
+        this.value = value;
+      }
+    }
+
+    class name {
+      constructor(value) {
+        this.value = value;
+      }
+
+      matches(otherName) {
+        return this.value.toLowerCase() == otherName.toLowerCase();
+      }
+    }
+
+    var message = document.getElementById("pendingScoreMessage");
+    var nameInput = document.getElementById("playerName");
+    var submitButton = document.getElementById("submitScore");
 
     function getScores(key) {
       var text = localStorage.getItem(key);
@@ -49,13 +73,9 @@
         return [];
       }
 
-      try {
-        var scores = JSON.parse(text);
-        if (Array.isArray(scores)) {
-          return scores;
-        }
-      } catch (error) {
-        // Bad saved data will be ignored.
+      var scores = JSON.parse(text);
+      if (Array.isArray(scores)) {
+        return scores;
       }
 
       return [];
@@ -72,20 +92,16 @@
       table.innerHTML = "";
 
       for (var i = 0; i < scores.length && i < 10; i++) {
-        var score = scores[i];
+        var row = document.createElement("tr");
+        var nameCell = document.createElement("td");
+        var scoreCell = document.createElement("td");
 
-        if (score.name) {
-          var row = document.createElement("tr");
-          var nameCell = document.createElement("td");
-          var scoreCell = document.createElement("td");
+        nameCell.textContent = scores[i].name;
+        scoreCell.textContent = scores[i].score;
 
-          nameCell.textContent = score.name;
-          scoreCell.textContent = score.score;
-
-          row.appendChild(nameCell);
-          row.appendChild(scoreCell);
-          table.appendChild(row);
-        }
+        row.appendChild(nameCell);
+        row.appendChild(scoreCell);
+        table.appendChild(row);
       }
     }
 
@@ -93,32 +109,30 @@
     var pendingText = localStorage.getItem("pendingScore");
 
     if (pendingText != null) {
-      try {
-        pendingScore = JSON.parse(pendingText);
-      } catch (error) {
-        pendingScore = null;
-      }
+      var savedScore = JSON.parse(pendingText);
+      pendingScore = new score(savedScore.game, savedScore.score);
     }
 
-    if (pendingScore && pendingScore.game && typeof pendingScore.score == "number") {
+    if (pendingScore != null && pendingScore.game != null && typeof pendingScore.score == "number") {
       var label = "distance";
+
       if (pendingScore.game == "snake") {
         label = "score";
       }
 
-      pendingScoreMessage.textContent = "Your " + label + " is " + pendingScore.score + ".";
+      message.textContent = "Your " + label + " is " + pendingScore.score + ".";
     } else {
-      pendingScoreMessage.textContent = "Play a game to submit a score.";
-      playerName.disabled = true;
-      submitScore.disabled = true;
+      message.textContent = "Play a game to submit a score.";
+      nameInput.disabled = true;
+      submitButton.disabled = true;
     }
 
-    submitScore.addEventListener("click", function() {
-      var name = playerName.value.trim();
+    submitButton.onclick = function() {
+      var enteredName = new name(nameInput.value.trim());
 
-      if (name == "") {
-        pendingScoreMessage.textContent = "Please enter a name.";
-        playerName.focus();
+      if (enteredName.value == "") {
+        message.textContent = "Please enter a name.";
+        nameInput.focus();
         return;
       }
 
@@ -127,56 +141,59 @@
       }
 
       var key = "runnerScores";
+
       if (pendingScore.game == "snake") {
         key = "snakeScores";
       }
 
       var scores = getScores(key);
-      var oldScore = null;
+      var oldSavedScore = null;
 
       for (var i = 0; i < scores.length; i++) {
-        if (scores[i].name && scores[i].name.toLowerCase() == name.toLowerCase()) {
-          oldScore = scores[i].score;
+        if (enteredName.matches(scores[i].name)) {
+          oldSavedScore = new oldScore(scores[i].score);
           break;
         }
       }
 
-      if (oldScore != null && pendingScore.score <= oldScore) {
+      if (oldSavedScore != null && pendingScore.score <= oldSavedScore.value) {
         localStorage.removeItem("pendingScore");
-        pendingScoreMessage.textContent = "This is not higher than your saved score.";
-        playerName.disabled = true;
-        submitScore.disabled = true;
+        message.textContent = "This is not higher than your saved score.";
+        nameInput.disabled = true;
+        submitButton.disabled = true;
         return;
       }
 
       var newScores = [];
 
       for (var i = 0; i < scores.length; i++) {
-        if (!scores[i].name || scores[i].name.toLowerCase() != name.toLowerCase()) {
+        if (!enteredName.matches(scores[i].name)) {
           newScores.push(scores[i]);
         }
       }
 
-      newScores.push({name: name, score: pendingScore.score});
+      newScores.push({
+        name: enteredName.value,
+        score: pendingScore.score
+      });
+
       newScores.sort(function(a, b) {
         return b.score - a.score;
       });
 
-      try {
-        localStorage.setItem(key, JSON.stringify(newScores.slice(0, 10)));
-        localStorage.removeItem("pendingScore");
-        pendingScoreMessage.textContent = "Score submitted!";
-      } catch (error) {
-        pendingScoreMessage.textContent = "The score could not be saved.";
-        return;
-      }
+      newScores = newScores.slice(0, 10);
 
-      playerName.value = "";
-      playerName.disabled = true;
-      submitScore.disabled = true;
+      localStorage.setItem(key, JSON.stringify(newScores));
+      localStorage.removeItem("pendingScore");
+
+      nameInput.value = "";
+      nameInput.disabled = true;
+      submitButton.disabled = true;
+      message.textContent = "Score submitted!";
+
       showScores("snakeScores", "snakeScoreTable");
       showScores("runnerScores", "runnerScoreTable");
-    });
+    };
 
     showScores("snakeScores", "snakeScoreTable");
     showScores("runnerScores", "runnerScoreTable");
