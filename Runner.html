@@ -20,7 +20,6 @@
   var ctx = canvas.getContext("2d");
   var restartButton = document.getElementById("runnerRestart");
 
-//super basic classes 
   class player {
     constructor() {
       this.reset();
@@ -69,9 +68,7 @@
 
     makeFloor() {
       this.floor = [];
-      for(var i = 0; i < 6; i++) {
-        this.floor.push({x: i * this.floorWidth, y: 400});
-      }
+      for(var i = 0; i < 6; i++) this.floor.push({x: i * this.floorWidth, y: 400});
     }
 
     makeObstacle(x) {
@@ -83,7 +80,6 @@
     randomizeObstacle(obstacle) {
       obstacle.width = 18 + Math.random() * 16;
 
-      // Most obstacles stay on the ground; the rest fly close to it.
       if(Math.random() < 0.7) {
         obstacle.height = 35 + Math.random() * 50;
         obstacle.y = 400 - obstacle.height;
@@ -96,18 +92,15 @@
 
   class death {
     hits(playerObject, obstacle) {
-      if(playerObject.x + playerObject.size < obstacle.x) return false;
-      if(playerObject.x > obstacle.x + obstacle.width) return false;
-      if(playerObject.y + playerObject.size < obstacle.y) return false;
-      if(playerObject.y > obstacle.y + obstacle.height) return false;
-      return true;
+      return playerObject.x + playerObject.size >= obstacle.x &&
+             playerObject.x <= obstacle.x + obstacle.width &&
+             playerObject.y + playerObject.size >= obstacle.y &&
+             playerObject.y <= obstacle.y + obstacle.height;
     }
   }
 
   class scores {
-    constructor() {
-      this.saved = false;
-    }
+    constructor() { this.saved = false; }
 
     save(distance) {
       if(this.saved || distance == 0) {
@@ -115,13 +108,8 @@
         return false;
       }
 
-      var scoreData = {
-        game: "runner",
-        score: distance
-      };
-
       try {
-        localStorage.setItem("pendingScore", JSON.stringify(scoreData));
+        localStorage.setItem("pendingScore", JSON.stringify({game: "runner", score: distance}));
         this.saved = true;
         return true;
       } catch(error) {
@@ -130,9 +118,7 @@
       }
     }
 
-    reset() {
-      this.saved = false;
-    }
+    reset() { this.saved = false; }
   }
 
   class art {
@@ -143,66 +129,61 @@
       this.clouds = [];
 
       for(var i = 0; i < 6; i++) {
-        this.clouds.push(this.makeCloud(Math.random() * this.width));
+        this.clouds.push({
+          x: Math.random() * this.width,
+          y: 45 + Math.random() * 170,
+          width: 55 + Math.random() * 55,
+          height: 15 + Math.random() * 15
+        });
       }
-    }
-
-    makeCloud(startX) {
-      return {
-        x: startX,
-        y: 45 + Math.random() * 170,
-        width: 55 + Math.random() * 55,
-        height: 15 + Math.random() * 15
-      };
     }
 
     draw(gameMap, gamePlayer, distance) {
       this.ctx.fillStyle = "lightblue";
       this.ctx.fillRect(0, 0, this.width, this.height);
 
-      this.clouds.forEach(function(cloud) {
+      for(var i = 0; i < this.clouds.length; i++) {
+        var cloud = this.clouds[i];
         this.ctx.fillStyle = "white";
         this.ctx.fillRect(cloud.x, cloud.y, cloud.width, cloud.height);
         this.ctx.fillRect(cloud.x + cloud.width * 0.25, cloud.y - cloud.height * 0.8,
                          cloud.width * 0.5, cloud.height);
-      }.bind(this));
+      }
 
-      gameMap.floor.forEach(function(piece) {
+      for(var i = 0; i < gameMap.floor.length; i++) {
+        var floor = gameMap.floor[i];
         this.ctx.fillStyle = "brown";
-        this.ctx.fillRect(piece.x, piece.y, gameMap.floorWidth, this.height - piece.y);
-      }.bind(this));
+        this.ctx.fillRect(floor.x, floor.y, gameMap.floorWidth, this.height - floor.y);
+      }
 
-      gameMap.obstacles.forEach(function(obstacle) {
+      for(var i = 0; i < gameMap.obstacles.length; i++) {
+        var obstacle = gameMap.obstacles[i];
         this.ctx.fillStyle = "green";
         this.ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-      }.bind(this));
+      }
 
       this.ctx.fillStyle = "orange";
       this.ctx.fillRect(gamePlayer.x, gamePlayer.y, gamePlayer.size, gamePlayer.size);
 
       this.ctx.fillStyle = "white";
       this.ctx.fillRect(gamePlayer.x + 3, gamePlayer.y - 6, 18, 17);
-
       this.ctx.fillStyle = "black";
       this.ctx.fillRect(gamePlayer.x + 7, gamePlayer.y - 3, 9, 8);
 
-      this.ctx.fillStyle = "black";
       this.ctx.font = "20px Arial";
       this.ctx.fillText("Distance: " + distance, 10, 30);
       this.ctx.fillText("Dash: " + gamePlayer.dashCharges, 10, 55);
     }
   }
-//the stuff for the map
+
   var width = 640;
   var height = 480;
   var floorWidth = 160;
   var timer = null;
-//the stuff for the player
   var running = true;
   var baseSpeed = 6;
   var speed = baseSpeed;
   var distance = 0;
-  var scoreSaved = false;
   var obstacleWaitFrames = 60;
   var speedIncreaseFrames = 600;
 
@@ -213,6 +194,7 @@
   var gameArt = new art(ctx, width, height);
 
   function resetGame() {
+    clearTimeout(timer);
     running = true;
     baseSpeed = 6;
     speed = baseSpeed;
@@ -229,18 +211,32 @@
     gameScores.reset();
     gameMap.makeFloor();
     gameMap.obstacles = [];
-
     restartButton.style.display = "none";
+    tick();
   }
 
   function gameOver() {
     if(!running) return;
 
     running = false;
-    if(gameScores.save(distance)) {
-      window.location.href = "index.html";
-    }
+    if(gameScores.save(distance)) window.location.href = "index.html";
     restartButton.style.display = "block";
+  }
+
+  function biggestFloorX() {
+    var biggest = 0;
+    for(var i = 0; i < gameMap.floor.length; i++) {
+      if(gameMap.floor[i].x > biggest) biggest = gameMap.floor[i].x;
+    }
+    return biggest;
+  }
+
+  function biggestObstacleX() {
+    var biggest = 0;
+    for(var i = 0; i < gameMap.obstacles.length; i++) {
+      if(gameMap.obstacles[i].x > biggest) biggest = gameMap.obstacles[i].x;
+    }
+    return biggest;
   }
 
   function tick() {
@@ -248,70 +244,58 @@
       distance += speed;
       gamePlayer.recharge(distance);
 
-      gameMap.floor.forEach(function(piece) {
-        piece.x -= speed;
-
-        if(piece.x <= -floorWidth) {
-          var biggestX = 0;
-          gameMap.floor.forEach(function(otherPiece) {
-            if(otherPiece.x > biggestX) biggestX = otherPiece.x;
-          });
-          piece.x = biggestX + floorWidth;
-          piece.y = 400;
-        }
-      });
+      for(var i = 0; i < gameMap.floor.length; i++) {
+        var floor = gameMap.floor[i];
+        floor.x -= speed;
+        if(floor.x <= -floorWidth) floor.x = biggestFloorX() + floorWidth;
+      }
 
       if(obstacleWaitFrames > 0) {
         obstacleWaitFrames--;
         if(obstacleWaitFrames == 0) {
-          var firstObstacleX = width + 60;
+          var x = width + 60;
           for(var i = 0; i < 4; i++) {
-            gameMap.makeObstacle(firstObstacleX);
-            firstObstacleX += 170 + Math.random() * 150;
+            gameMap.makeObstacle(x);
+            x += 170 + Math.random() * 150;
           }
         }
       }
 
-      gameMap.obstacles.forEach(function(obstacle) {
+      for(var i = 0; i < gameMap.obstacles.length; i++) {
+        var obstacle = gameMap.obstacles[i];
         obstacle.x -= speed;
 
         if(obstacle.x <= -obstacle.width) {
-          var biggestX = 0;
-          gameMap.obstacles.forEach(function(otherObstacle) {
-            if(otherObstacle.x > biggestX) biggestX = otherObstacle.x;
-          });
-
-          obstacle.x = biggestX + 260 + Math.random() * 180;
+          obstacle.x = biggestObstacleX() + 260 + Math.random() * 180;
           gameMap.randomizeObstacle(obstacle);
         }
 
         if(gamePlayer.dashTime == 0 && gameDeath.hits(gamePlayer, obstacle)) gameOver();
-      });
+      }
 
       gamePlayer.jumpSpeed++;
       gamePlayer.y += gamePlayer.jumpSpeed;
 
       var onFloor = false;
 
-      gameMap.floor.forEach(function(piece) {
-        var aboveFloor = gamePlayer.x + gamePlayer.size > piece.x &&
-                         gamePlayer.x < piece.x + floorWidth;
-
-        var onTop = gamePlayer.y + gamePlayer.size >= piece.y &&
-                    gamePlayer.y + gamePlayer.size <= piece.y + 25 &&
+      for(var i = 0; i < gameMap.floor.length; i++) {
+        var floor = gameMap.floor[i];
+        var aboveFloor = gamePlayer.x + gamePlayer.size > floor.x &&
+                         gamePlayer.x < floor.x + floorWidth;
+        var onTop = gamePlayer.y + gamePlayer.size >= floor.y &&
+                    gamePlayer.y + gamePlayer.size <= floor.y + 25 &&
                     gamePlayer.jumpSpeed >= 0;
 
         if(aboveFloor && onTop) {
-          gamePlayer.y = piece.y - gamePlayer.size;
+          gamePlayer.y = floor.y - gamePlayer.size;
           gamePlayer.jumpSpeed = 0;
           onFloor = true;
           gamePlayer.jumps = 0;
         }
-      });
+      }
 
       if(!onFloor && gamePlayer.y > height) gameOver();
 
-      // Slowly increase the whole-number base speed every 10 seconds.
       if(speedIncreaseFrames > 0) {
         speedIncreaseFrames--;
       } else if(baseSpeed < 16) {
@@ -326,7 +310,7 @@
         speed = baseSpeed;
       }
     }
-//the art of the game, the drawing of the player and the obstacles and the floor and the score
+
     gameArt.draw(gameMap, gamePlayer, distance);
     timer = setTimeout(tick, 1000 / 60);
   }
@@ -344,7 +328,6 @@
   restartButton.addEventListener("click", resetGame);
 
   resetGame();
-  tick();
   </script>
 </body>
 </html>

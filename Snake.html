@@ -17,6 +17,185 @@
   <p id="dashCount">Dashes: 3</p>
 
   <script>
+    class Art {
+      constructor(canvas, ctx, box) {
+        this.canvas = canvas;
+        this.ctx = ctx;
+        this.box = box;
+      }
+
+      drawMap(board) {
+        for (var y = 0; y < board.length; y++) {
+          for (var x = 0; x < board[y].length; x++) {
+            if (board[y][x] == "#") {
+              this.ctx.fillStyle = "black";
+              this.ctx.fillRect(x * this.box, y * this.box, this.box, this.box);
+            }
+          }
+        }
+      }
+
+      drawApples(apples) {
+        for (var i = 0; i < apples.length; i++) {
+          var apple = apples[i];
+          var x = apple.x * this.box;
+          var y = apple.y * this.box;
+
+          this.ctx.fillStyle = apple.type == "gold" ? "gold" : "red";
+          this.ctx.beginPath();
+          this.ctx.arc(x + 15, y + 17, 10, 0, Math.PI * 2);
+          this.ctx.fill();
+
+          this.ctx.fillStyle = "green";
+          this.ctx.fillRect(x + 14, y + 5, 4, 8);
+        }
+      }
+
+      drawSnake(snake) {
+        for (var i = 0; i < snake.parts.length; i++) {
+          var part = snake.parts[i];
+          this.ctx.fillStyle = "green";
+          this.ctx.fillRect(part.x * this.box, part.y * this.box, this.box, this.box);
+
+          if (i == 0) this.drawHead(part, snake.facing);
+        }
+      }
+
+      drawHead(part, facing) {
+        var headX = part.x * this.box;
+        var headY = part.y * this.box;
+
+        this.ctx.save();
+        this.ctx.translate(headX + 15, headY + 15);
+
+        var angle = 0;
+        if (facing == "S") angle = Math.PI / 2;
+        if (facing == "W") angle = Math.PI;
+        if (facing == "N") angle = -Math.PI / 2;
+
+        this.ctx.rotate(angle);
+        this.ctx.translate(-15, -15);
+        this.ctx.fillStyle = "white";
+        this.ctx.fillRect(8, 4, 14, 14);
+        this.ctx.fillStyle = "black";
+        this.ctx.fillRect(12, 8, 6, 6);
+        this.ctx.fillRect(12, 27, 16, -5);
+        this.ctx.restore();
+      }
+
+      drawGameOver() {
+        this.ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        this.ctx.fillStyle = "white";
+        this.ctx.font = "bold 48px Arial";
+        this.ctx.textAlign = "center";
+        this.ctx.textBaseline = "middle";
+        this.ctx.fillText("GAME OVER", this.canvas.width / 2, this.canvas.height / 2);
+      }
+    }
+
+    class Snake {
+      constructor() {
+        this.parts = [];
+        this.facing = "E";
+      }
+
+      reset(start) {
+        this.parts = [start, {x: start.x - 1, y: start.y}, {x: start.x - 2, y: start.y}];
+        this.facing = "E";
+      }
+
+      contains(place) {
+        for (var i = 0; i < this.parts.length - 1; i++) {
+          if (place.x == this.parts[i].x && place.y == this.parts[i].y) return true;
+        }
+        return false;
+      }
+
+      nextPlace() {
+        var place = {x: this.parts[0].x, y: this.parts[0].y};
+        if (this.facing == "N") place.y--;
+        if (this.facing == "S") place.y++;
+        if (this.facing == "W") place.x--;
+        if (this.facing == "E") place.x++;
+        return place;
+      }
+    }
+
+    class Map {
+      constructor(maps) {
+        this.maps = maps;
+        this.board = maps[0];
+      }
+
+      choose() {
+        this.board = this.maps[Math.floor(Math.random() * this.maps.length)];
+        return this.board;
+      }
+
+      firstOpenSpot() {
+        for (var y = 1; y < this.board.length - 1; y++) {
+          for (var x = 1; x < this.board[y].length - 1; x++) {
+            if (this.board[y][x] == " ") return {x: x, y: y};
+          }
+        }
+        return {x: 1, y: 1};
+      }
+
+      isWall(place) {
+        if (!this.board[place.y]) return true;
+        return this.board[place.y][place.x] == "#";
+      }
+
+      isOpen(place) {
+        return this.board[place.y] && this.board[place.y][place.x] == " ";
+      }
+    }
+
+    class Apples {
+      constructor(gameMap) {
+        this.gameMap = gameMap;
+        this.items = [];
+      }
+
+      reset() {
+        var place = this.gameMap.firstOpenSpot();
+        place.type = "red";
+        this.items = [place];
+      }
+
+      isGold(place) {
+        for (var i = 0; i < this.items.length; i++) {
+          if (this.items[i].type == "gold" && this.items[i].x == place.x && this.items[i].y == place.y) return true;
+        }
+        return false;
+      }
+
+      eat(place) {
+        for (var i = 0; i < this.items.length; i++) {
+          if (this.items[i].x == place.x && this.items[i].y == place.y) {
+            var gold = this.items[i].type == "gold";
+            this.items.splice(i, 1);
+            return {points: gold ? 5 : 1, growth: gold ? 2 : 1};
+          }
+        }
+        return {points: 0, growth: 0};
+      }
+
+      add(snake) {
+        var y = Math.floor(Math.random() * this.gameMap.board.length);
+        var x = Math.floor(Math.random() * this.gameMap.board[y].length);
+        var place = {x: x, y: y, type: Math.random() < 0.30 ? "gold" : "red"};
+
+        var alreadyHere = false;
+        for (var i = 0; i < this.items.length; i++) {
+          if (this.items[i].x == x && this.items[i].y == y) alreadyHere = true;
+        }
+
+        if (this.gameMap.isOpen(place) && !alreadyHere && !snake.contains(place)) this.items.push(place);
+      }
+    }
+
     var canvas = document.getElementById("canvas");
     var ctx = canvas.getContext("2d");
     var restartButton = document.getElementById("restartButton");
@@ -105,7 +284,7 @@
         "#      #               #",
         "#########################"
       ],
-         [
+      [
         "########################",
         "#                      #",
         "#                      #",
@@ -118,45 +297,30 @@
         "#                      #",
         "#                      #",
         "########################"
-      ],
+      ]
     ];
 
-    var board = maps[0];
-    var fruit = [];
-    var snake = {
-      parts: [{x: 4, y: 1}, {x: 3, y: 1}, {x: 2, y: 1}],
-      facing: "E"
-    };
+    var art = new Art(canvas, ctx, box);
+    var gameMap = new Map(maps);
+    var snake = new Snake();
+    var apples = new Apples(gameMap);
+    var board = gameMap.board;
+    var fruit = apples.items;
 
-    function randomMap() {
-      var n = Math.floor(Math.random() * maps.length);
-      board = maps[n];
+    function chooseMap() {
+      board = gameMap.choose();
     }
 
-    
     function firstOpenSpot() {
-      for (var y = 1; y < board.length - 1; y++) {
-        for (var x = 1; x < board[y].length - 1; x++) {
-          if (board[y][x] == " ") {
-            return {x: x, y: y};
-          }
-        }
-      }
-      return {x: 1, y: 1};
+      return gameMap.firstOpenSpot();
     }
 
     function resetGame() {
       clearTimeout(timer);
-      randomMap();
+      chooseMap();
 
       var start = firstOpenSpot();
-      snake.parts = [
-        start,
-        {x: Math.max(1, start.x - 1), y: start.y},
-        {x: Math.max(1, start.x - 2), y: start.y}
-      ];
-      snake.facing = "E";
-
+      snake.reset(start);
       score = 0;
       turns = 0;
       turnUsed = false;
@@ -164,104 +328,53 @@
       dashCharges = maxDashCharges;
       normalFruitProgress = 0;
       growthPending = 0;
-      document.getElementById("dashCount").textContent = "Dashes: " + dashCharges;
 
-      fruit = [firstOpenSpot()];
-      fruit[0].type = "red";
+      apples.reset();
+      fruit = apples.items;
       playing = true;
 
+      dashCountDisplay.textContent = "Dashes: " + dashCharges;
       restartButton.style.display = "none";
       draw();
       timer = setTimeout(tick, 200);
     }
 
     function isWall(place) {
-      if (!board[place.y]) return true;
-      return board[place.y][place.x] == "#";
+      return gameMap.isWall(place);
     }
 
     function isSnake(place) {
-      var lastIndex = snake.parts.length - 1;
-
-      for (var i = 0; i < lastIndex; i++) {
-        if (place.x == snake.parts[i].x && place.y == snake.parts[i].y) {
-          return true;
-        }
-      }
-      return false;
+      return snake.contains(place);
     }
 
     function isOpen(place) {
-      if (!board[place.y]) return false;
-      return board[place.y][place.x] == " ";
+      return gameMap.isOpen(place);
     }
 
     function isGoldApple(place) {
-      return fruit.some(function(apple) {
-        return apple.type == "gold" && apple.x == place.x && apple.y == place.y;
-      });
+      return apples.isGold(place);
     }
 
     function eat(place) {
-      for (var i = 0; i < fruit.length; i++) {
-        if (place.x == fruit[i].x && place.y == fruit[i].y) {
-          var isGold = fruit[i].type == "gold";
-          fruit.splice(i, 1);
-          return {
-            points: isGold ? 5 : 1,
-            growth: isGold ? 2 : 1
-          };
-        }
-      }
-      return {points: 0, growth: 0};
+      return apples.eat(place);
     }
 
     function addFruit() {
-      var y = Math.floor(Math.random() * board.length);
-      var x = Math.floor(Math.random() * board[y].length);
-      var place = {x: x, y: y, type: Math.random() < 0.30 ? "gold" : "red"};
-
-      var alreadyHere = fruit.some(function(apple) {
-        return apple.x == place.x && apple.y == place.y;
-      });
-
-      if (isOpen(place) && !alreadyHere && !isSnake(place)) {
-        fruit.push(place);
-      }
+      apples.add(snake);
     }
 
     function nextPlace() {
-      var head = snake.parts[0];
-      var place = {x: head.x, y: head.y};
-
-      if (snake.facing == "N") place.y--;
-      if (snake.facing == "S") place.y++;
-      if (snake.facing == "W") place.x--;
-      if (snake.facing == "E") place.x++;
-
-      return place;
+      return snake.nextPlace();
     }
 
     function saveScore() {
       if (score == 0) return;
 
-      var scoreData = {
-        game: "snake",
-        score: score
-      };
-
       try {
-        localStorage.setItem("pendingScore", JSON.stringify(scoreData));
+        localStorage.setItem("pendingScore", JSON.stringify({game: "snake", score: score}));
         window.location.href = "index.html";
-      } catch (error) {
-        // The game can continue even if the score cannot be saved.
-      }
+      } catch (error) {}
     }
-
-  
-
-      
-    
 
     function tick() {
       clearTimeout(timer);
@@ -269,24 +382,14 @@
 
       turns++;
       turnUsed = false;
-
       if (turns % 10 == 0) addFruit();
 
       var place = nextPlace();
-      var goldInWay = isGoldApple(place);
 
-      if (isWall(place) || isSnake(place) || (goldInWay && dashLeft == 0)) {
+      if (isWall(place) || isSnake(place) || (isGoldApple(place) && dashLeft == 0)) {
         playing = false;
         draw();
-
-        ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.fillStyle = "white";
-        ctx.font = "bold 48px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
+        art.drawGameOver();
 
         saveScore();
         restartButton.style.display = "block";
@@ -295,99 +398,39 @@
 
       if (isOpen(place)) {
         snake.parts.unshift(place);
-
-        if (growthPending > 0) {
-          growthPending--;
-        } else {
-          snake.parts.pop();
-        }
+        if (growthPending > 0) growthPending--;
+        else snake.parts.pop();
       }
 
-      var fruitEaten = eat(place);
-      if (fruitEaten.points > 0) {
-        growthPending += fruitEaten.growth;
-        score += fruitEaten.points;
+      var eaten = eat(place);
+      if (eaten.points > 0) {
+        growthPending += eaten.growth;
+        score += eaten.points;
 
-        if (fruitEaten.points == 1) {
+        if (eaten.points == 1) {
           normalFruitProgress++;
           if (normalFruitProgress >= 3) {
             normalFruitProgress = 0;
-            if (dashCharges < maxDashCharges) {
-              dashCharges++;
-            }
+            if (dashCharges < maxDashCharges) dashCharges++;
           }
         }
       }
 
-      document.getElementById("dashCount").textContent = "Dashes: " + dashCharges;
-
+      dashCountDisplay.textContent = "Dashes: " + dashCharges;
       if (dashLeft > 0) dashLeft--;
 
       draw();
-
-      if (dashLeft > 0) {
-        timer = setTimeout(tick, 70);
-      } else {
-        timer = setTimeout(tick, 200);
-      }
+      timer = setTimeout(tick, dashLeft > 0 ? 70 : 200);
     }
 
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      board.forEach(function(line, y) {
-        line.split("").forEach(function(character, x) {
-          if (character == "#") {
-            ctx.fillStyle = "black";
-            ctx.fillRect(x * box, y * box, box, box);
-          }
-        });
-      });
+      art.drawMap(board);
+      art.drawApples(fruit);
+      art.drawSnake(snake);
 
-      fruit.forEach(function(apple) {
-        var x = apple.x * box;
-        var y = apple.y * box;
-
-        ctx.fillStyle = apple.type == "gold" ? "gold" : "red";
-        ctx.beginPath();
-        ctx.arc(x + 15, y + 17, 10, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "green";
-        ctx.fillRect(x + 14, y + 5, 4, 8);
-      });
-
-      snake.parts.forEach(function(part, i) {
-        ctx.fillStyle = "green";
-        ctx.fillRect(part.x * box, part.y * box, box, box);
-
-        if (i == 0) {
-          var headX = part.x * box;
-          var headY = part.y * box;
-
-          ctx.save();
-          ctx.translate(headX + box / 2, headY + box / 2);
-
-          var angle = 0;
-          if (snake.facing == "S") angle = Math.PI / 2;
-          if (snake.facing == "W") angle = Math.PI;
-          if (snake.facing == "N") angle = -Math.PI / 2;
-          ctx.rotate(angle);
-
-          ctx.translate(-box / 2, -box / 2);
-
-          ctx.fillStyle = "white";
-          ctx.fillRect(8, 4, 14, 14);
-
-          ctx.fillStyle = "black";
-          ctx.fillRect(12, 8, 6, 6);
-          ctx.fillRect(12, 27, 16, -5);
-        
-          ctx.restore();
-        }
-      });
-
-      dashCountDisplay.innerText = "Dashes: " + dashCharges;
+      dashCountDisplay.textContent = "Dashes: " + dashCharges;
     }
 
     document.addEventListener("keydown", function(event) {
@@ -400,17 +443,17 @@
         if (dashLeft == 0 && dashCharges > 0) {
           dashCharges--;
           dashLeft = 5;
-          document.getElementById("dashCount").textContent = "Dashes: " + dashCharges;
+          dashCountDisplay.textContent = "Dashes: " + dashCharges;
           clearTimeout(timer);
           timer = setTimeout(tick, 70);
         }
         return;
       }
 
-      if (key == "w" && snake.facing != "s" && !turnUsed) { snake.facing = "N"; turnUsed = true; }
-      if (key == "s" && snake.facing != "n" && !turnUsed) { snake.facing = "S"; turnUsed = true; }
-      if (key == "a" && snake.facing != "e" && !turnUsed) { snake.facing = "W"; turnUsed = true; }
-      if (key == "d" && snake.facing != "w" && !turnUsed) { snake.facing = "E"; turnUsed = true; }
+      if (key == "w" && snake.facing != "S" && !turnUsed) { snake.facing = "N"; turnUsed = false; }
+      if (key == "s" && snake.facing != "N" && !turnUsed) { snake.facing = "S"; turnUsed = false; }
+      if (key == "a" && snake.facing != "E" && !turnUsed) { snake.facing = "W"; turnUsed = false; }
+      if (key == "d" && snake.facing != "W" && !turnUsed) { snake.facing = "E"; turnUsed = false; }
     });
 
     restartButton.addEventListener("click", resetGame);
